@@ -49,8 +49,10 @@ pnpm typecheck     # tsc --noEmit
 ```
 src/
   types.ts              # domain models (Campaign, BidRequest, Micros, ...)
+  campaignManager.ts    # CampaignManager (currently naive O(N) baseline)
 tests/
   sanity.test.ts        # toolchain smoke test
+  campaignManager.test.ts
 ```
 
 ## Key conventions
@@ -67,7 +69,7 @@ tests/
 ### Week 1: In-memory core engines
 - [x] Project scaffold (pnpm, strict TS, Jest)
 - [x] Domain models (`src/types.ts`)
-- [ ] `CampaignManager`: naive `insert` / `update` / `pause` / `query`
+- [x] `CampaignManager`: naive `insert` / `update` / `pause` / `query`
 - [ ] `CampaignManager`: inverted index (`Map<string, Set<string>>`) + priority ordering / heap
 - [ ] `SlidingWindowRateLimiter`: injectable time, rolling eviction, stale-key cleanup
 - [ ] Jest coverage: boundary timestamps, floor ties, paused campaigns, bursts

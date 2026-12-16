@@ -70,3 +70,19 @@ The upcoming inverted index will copy `format`, `countries`, and `bidCpm`. In-pl
 ### Next
 - Write failing tests in `tests/campaignManager.test.ts`: highest matching bid wins, paused campaign skipped, `bidCpm === floorCpm` matches, no-match return value.
 - Implement naive `CampaignManager` to pass them.
+
+---
+
+## 2026-12-17 (Week 1, Day 2)
+
+### 4. Naive `CampaignManager` (`src/campaignManager.ts`)
+**Decision:** Start with a `Map<string, Campaign>` and an `O(N)` linear scan in `query()`, plus `insert()`, `update(id, patch, now?)`, and `pause(id, now?)`.
+
+- **`insert()` throws on duplicate IDs** rather than silently ignoring or overwriting.
+- **`update()` uses `Partial<Pick<Campaign, ...>>`** (`CampaignPatch`) so callers can update editable fields (`status`, `bidCpm`, `countries`, `format`, `dailyBudget`, `name`) via object spread (`{ ...existing, ...patch, updatedAt: now }`) without mutating `readonly` objects or overwriting immutable fields (`id`, `advertiserId`, `createdAt`).
+- **`query()` checks:** `status === "ACTIVE"`, `format === bidRequest.format`, `countries.has(bidRequest.country)`, and `bidCpm >= floorCpm` (exact floor ties match). Tracks `best` across all campaigns and returns `undefined` if none match.
+- **Complexity & trade-offs:** `insert` and `update` are `O(1)` average; `query` is `O(N)`. Ties currently go to the earliest-inserted campaign (`>` check); a real DSP would break ties randomly or by pacing/remaining budget.
+- **Note for next phase:** `ReadonlySet` is a compile-time guard only — if a caller mutates the original `Set` passed to `insert()`, the inverted index will desync unless we defensively copy `new Set(campaign.countries)` on write.
+
+### Next
+- Optimize `CampaignManager` with an inverted index (`Map<string, Set<string>>`) and priority ordering / heap, while keeping all existing tests passing.
