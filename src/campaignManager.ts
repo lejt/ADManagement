@@ -1,39 +1,62 @@
-import { BidRequest, Campaign } from "./types";
+import type { BidRequest, Campaign } from "./types";
 
-// naive method
+export type CampaignPatch = Partial<
+  Pick<Campaign, "name" | "format" | "countries" | "bidCpm" | "dailyBudget" | "status">
+>;
+
+/**
+ * Naive in-memory CampaignManager (O(N) scan per query).
+ * Serves as the correctness baseline before adding inverted indexes.
+ */
 export class CampaignManager {
-    private campaigns: Map<string, Campaign> = new Map();
+  private readonly campaigns: Map<string, Campaign> = new Map();
 
-    // add campaign to list
-    insert(campaign: Campaign): void {
-        if (this.campaigns.has(campaign.id)) return;
-        this.campaigns.set(campaign.id, campaign);
+  insert(campaign: Campaign): void {
+    if (this.campaigns.has(campaign.id)) {
+      throw new Error(`Campaign "${campaign.id}" already exists`);
+    }
+    this.campaigns.set(campaign.id, campaign);
+  }
+
+  update(id: string, patch: CampaignPatch, now: number = Date.now()): void {
+    const existing = this.campaigns.get(id);
+    if (!existing) {
+      throw new Error(`Campaign "${id}" not found`);
     }
 
-    // return best matching campaign or undefined
-    query(bidRequest: BidRequest): Campaign | undefined {
-        let bestMatchingCampaign: Campaign | undefined;
+    this.campaigns.set(id, {
+      ...existing,
+      ...patch,
+      updatedAt: now,
+    });
+  }
 
-        for (const campaign of this.campaigns.values()) {
-            if (campaign.status !== "ACTIVE") {
-                continue;
-            }
-            if (campaign.format !== bidRequest.format) {
-                continue;
-            }
-            if (!campaign.countries.has(bidRequest.country)) {
-                continue;
-            }
-            if (campaign.bidCpm <= bidRequest.floorCpm) {
-                continue;
-            }
+  pause(id: string, now: number = Date.now()): void {
+    this.update(id, { status: "PAUSED" }, now);
+  }
 
-            //if bestMatchingCampaign doesn't exist, or current campaign has higher bidCpm than bestMatchingCampaign
-            if (!bestMatchingCampaign || campaign.bidCpm > bestMatchingCampaign.bidCpm) {
-                bestMatchingCampaign = campaign;
-            }
-        }
+  query(bidRequest: BidRequest): Campaign | undefined {
+    let best: Campaign | undefined;
 
-        return bestMatchingCampaign;
+    for (const campaign of this.campaigns.values()) {
+      if (campaign.status !== "ACTIVE") {
+        continue;
+      }
+      if (campaign.format !== bidRequest.format) {
+        continue;
+      }
+      if (!campaign.countries.has(bidRequest.country)) {
+        continue;
+      }
+      if (campaign.bidCpm < bidRequest.floorCpm) {
+        continue;
+      }
+
+      if (!best || campaign.bidCpm > best.bidCpm) {
+        best = campaign;
+      }
     }
+
+    return best;
+  }
 }
